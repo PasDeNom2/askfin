@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JSON and the web client
+        run: |
+          jq empty manifest.json plugin/meta.json
+          node --check plugin/Web/client.js
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the plugin
+        run: docker buildx build -f plugin/Dockerfile --target builder plugin

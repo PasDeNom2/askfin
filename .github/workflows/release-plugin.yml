@@ -1,0 +1,125 @@
+name: Release Plugin
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Plugin version (4-part, e.g. 0.1.14.0)'
+        required: true
+        type: string
+      changelog:
+        description: 'Changelog summary for manifest.json and GitHub Release'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Prepare version metadata
+        id: meta
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid version format: $VERSION (expected X.Y.Z.W)" >&2
+            exit 1
+          fi
+          SHORT_VER="${VERSION%.0}"
+          TAG="plugin-v${SHORT_VER}"
+          TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "short_ver=$SHORT_VER" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "timestamp=$TIMESTAMP" >> "$GITHUB_OUTPUT"
+
+      - name: Bump plugin version files
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHORT_VER: ${{ steps.meta.outputs.short_ver }}
+          TIMESTAMP: ${{ steps.meta.outputs.timestamp }}
+        run: |
+          sed -i -E "s|<Version>[^<]+</Version>|<Version>${VERSION}</Version>|g; s|<AssemblyVersion>[^<]+</AssemblyVersion>|<AssemblyVersion>${VERSION}</AssemblyVersion>|g; s|<FileVersion>[^<]+</FileVersion>|<FileVersion>${VERSION}</FileVersion>|g" plugin/Jellyfin.Plugin.AskFin.csproj
+          sed -i -E "s|/AskFin_[^/]+/|/AskFin_${VERSION}/|g" plugin/Dockerfile
+          jq --arg ver "$VERSION" --arg ts "$TIMESTAMP" '.version = $ver | .timestamp = $ts' plugin/meta.json > plugin/meta.json.tmp
+          mv plugin/meta.json.tmp plugin/meta.json
+
+      - name: Build plugin DLL via Docker
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          docker buildx build -f plugin/Dockerfile --target export --output type=local,dest=plugin-export plugin
+          ls -la "plugin-export/AskFin_${VERSION}"
+
+      - name: Package zip and compute MD5 checksum
+        id: pkg
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir -p dist
+          (cd "plugin-export/AskFin_${VERSION}" && zip -9 "../../dist/askfin_${VERSION}.zip" Jellyfin.Plugin.AskFin.dll meta.json thumb.png)
+          CHECKSUM="$(md5sum "dist/askfin_${VERSION}.zip" | awk '{print $1}')"
+          echo "checksum=$CHECKSUM" >> "$GITHUB_OUTPUT"
+          echo "Packaged dist/askfin_${VERSION}.zip (MD5: $CHECKSUM)"
+
+      - name: Update manifest.json
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          TIMESTAMP: ${{ steps.meta.outputs.timestamp }}
+          CHECKSUM: ${{ steps.pkg.outputs.checksum }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/askfin_${VERSION}.zip"
+          jq --arg ver "$VERSION" \
+             --arg cl "$CHANGELOG" \
+             --arg url "$SOURCE_URL" \
+             --arg md5 "$CHECKSUM" \
+             --arg ts "$TIMESTAMP" \
+             --slurpfile meta plugin/meta.json \
+             '(if length == 0 then [($meta[0] | {guid, name, description, overview, owner, category}) + {versions: []}] else . end)
+             | .[0].versions = ([{
+               version: $ver,
+               changelog: $cl,
+               targetAbi: "12.4.0.0",
+               sourceUrl: $url,
+               checksum: $md5,
+               timestamp: $ts
+             }] + (.[0].versions | map(select(.version != $ver))))' \
+             manifest.json > manifest.json.tmp
+          mv manifest.json.tmp manifest.json
+
+      - name: Commit and push release metadata to main
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json plugin/meta.json plugin/Jellyfin.Plugin.AskFin.csproj plugin/Dockerfile 
+          git commit -m "chore(plugin): release v${VERSION}"
+          git push origin HEAD:main
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          CHANGELOG: ${{ inputs.changelog }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/askfin_${VERSION}.zip" --clobber
+          else
+            gh release create "$TAG" "dist/askfin_${VERSION}.zip" \
+              --title "AskFin Jellyfin Plugin v${VERSION}" \
+              --notes "$CHANGELOG" \
+              --target "$(git rev-parse HEAD)"
+          fi

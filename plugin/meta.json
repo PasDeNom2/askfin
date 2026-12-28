@@ -1,0 +1,17 @@
+{
+  "category": "General",
+  "guid": "c2e8d1a4-93b7-4f06-8d5e-6b1f0a7c4e29",
+  "name": "AskFin",
+  "description": "Ajoute à Jellyfin un onglet « Demande » relié à ton serveur de demandes Ask (Beflix) : chercher un titre, le demander, suivre l'avancement, sans quitter Jellyfin.",
+  "overview": "Un onglet « Demande » dans Jellyfin.",
+  "owner": "PasDeNom2",
+  "targetAbi": "12.4.0.0",
+  "timestamp": "2026-12-29T00:00:00Z",
+  "version": "0.1.0.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "assemblies": [
+    "Jellyfin.Plugin.AskFin.dll"
+  ],
+  "imagePath": "thumb.png"
+}

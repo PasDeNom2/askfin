@@ -1,0 +1,20 @@
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.AskFin.Configuration;
+
+public class PluginConfiguration : BasePluginConfiguration
+{
+    /// <summary>Address of the Ask server, as seen from the Jellyfin server (never sent to browsers).</summary>
+    public string AskUrl { get; set; } = string.Empty;
+
+    /// <summary>Public address of Ask, only used for the "manage requests" link shown to approvers. Optional.</summary>
+    public string AskPublicUrl { get; set; } = string.Empty;
+
+    /// <summary>Name of the tab.</summary>
+    public string TabName { get; set; } = "Demande";
+
+    /// <summary>Show the tab in the web client.</summary>
+    public bool TabEnabled { get; set; } = true;
+
+    public string UpdateManifestUrl { get; set; } = "https://raw.githubusercontent.com/PasDeNom2/askfin/main/manifest.json";
+}

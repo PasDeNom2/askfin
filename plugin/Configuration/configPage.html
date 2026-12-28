@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>AskFin</title></head>
+<body>
+<div id="AskFinConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+  <style>
+    #AskFinConfigPage .af { max-width: 760px; }
+    #AskFinConfigPage .af-card { padding: 16px 20px; border-radius: 10px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); margin-bottom: 18px; }
+    #AskFinConfigPage .af-card h3 { margin: 0 0 12px; font-size: 1.1em; }
+    #AskFinConfigPage .af-update { border-color: rgba(0,164,220,.55); background: rgba(0,164,220,.10); }
+    #AskFinConfigPage .af-update pre { white-space: pre-wrap; font-family: inherit; margin: 8px 0 0; }
+    #AskFinConfigPage .af-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    #AskFinConfigPage .af-row button { margin: 0; }
+    #AskFinConfigPage .af-ver { opacity: .7; }
+  </style>
+  <div data-role="content">
+    <div class="content-primary af">
+      <h2>AskFin <small class="af-ver" id="afVersion"></small></h2>
+      <p>Un onglet « Demande » dans Jellyfin, relié à ton serveur Ask. Les demandes arrivent dans Ask, où tu les traites comme d’habitude.</p>
+
+      <div class="af-card af-update" id="afUpdateCard" style="display:none;">
+        <strong id="afUpdateTitle"></strong>
+        <pre id="afUpdateLog"></pre>
+        <div class="af-row" style="margin-top:12px;">
+          <button is="emby-button" type="button" class="raised button-submit" id="afUpdateBtn"><span>Mettre à jour</span></button>
+          <button is="emby-button" type="button" class="raised button-submit" id="afRestartBtn"><span>Redémarrer Jellyfin</span></button>
+        </div>
+      </div>
+
+      <form id="afForm">
+        <div class="af-card">
+          <h3>Liaison avec Ask</h3>
+          <div class="inputContainer">
+            <input is="emby-input" type="text" id="afAskUrl" label="Adresse d’Ask, vue du serveur Jellyfin" placeholder="http://127.0.0.1:5000" autocomplete="off">
+            <div class="fieldDescription">Ask reçoit le jeton Jellyfin de la personne pour la reconnaître : ne mets ici que ton propre serveur.</div>
+          </div>
+          <div class="inputContainer">
+            <input is="emby-input" type="text" id="afPublicUrl" label="Adresse publique d’Ask (facultatif)" placeholder="https://ask.exemple.fr" autocomplete="off">
+            <div class="fieldDescription">Pour le bouton « Traiter les demandes », montré à ceux qui valident.</div>
+          </div>
+        </div>
+        <div class="af-card">
+          <h3>Onglet</h3>
+          <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="afEnabled"><span>Afficher l’onglet dans Jellyfin</span></label>
+          <div class="inputContainer"><input is="emby-input" type="text" id="afTabName" label="Nom de l’onglet" maxlength="30" autocomplete="off"></div>
+        </div>
+        <div class="af-row" style="margin-bottom:18px;">
+          <button is="emby-button" type="submit" class="raised button-submit"><span>Enregistrer et tester</span></button>
+          <span id="afMsg" role="status"></span>
+        </div>
+        <div class="af-card">
+          <h3>Mises à jour</h3>
+          <div class="inputContainer"><input is="emby-input" type="text" id="afManifest" label="Adresse du manifeste" autocomplete="off"></div>
+          <div class="af-row">
+            <button is="emby-button" type="button" class="raised" id="afCheckBtn"><span>Vérifier maintenant</span></button>
+            <span id="afCheckMsg" role="status"></span>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="text/javascript">
+    (function () {
+      var ID = 'c2e8d1a4-93b7-4f06-8d5e-6b1f0a7c4e29';
+      var page = document.querySelector('#AskFinConfigPage');
+      var cfg = {};
+      function $(s) { return page.querySelector(s); }
+
+      function api(path, method) {
+        return fetch(ApiClient.getUrl(path), {
+          method: method || 'GET', headers: { Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' }
+        }).then(function (r) {
+          return r.text().then(function (t) {
+            var d = {};
+            try { d = t ? JSON.parse(t) : {}; } catch (e) { /* no body */ }
+            if (!r.ok) throw new Error(d.error || 'Erreur ' + r.status);
+            return d;
+          });
+        });
+      }
+
+      function show(u) {
+        $('#afVersion').textContent = u.Current || '';
+        var ready = u.Installed;
+        $('#afUpdateCard').style.display = ready || u.UpdateAvailable ? '' : 'none';
+        $('#afUpdateTitle').textContent = ready ? 'Installée : redémarre Jellyfin pour l’utiliser.' : 'AskFin ' + u.Latest + ' est disponible (tu as la ' + u.Current + ').';
+        $('#afUpdateLog').textContent = ready ? '' : u.Changelog || '';
+        $('#afUpdateBtn').style.display = ready ? 'none' : '';
+        $('#afRestartBtn').style.display = ready ? '' : 'none';
+        return u;
+      }
+      function check(force) { return api('AskFin/Update' + (force ? '?force=true' : '')).then(show); }
+
+      page.addEventListener('pageshow', function () {
+        Dashboard.showLoadingMsg();
+        ApiClient.getPluginConfiguration(ID).then(function (c) {
+          cfg = c;
+          $('#afAskUrl').value = c.AskUrl || '';
+          $('#afPublicUrl').value = c.AskPublicUrl || '';
+          $('#afTabName').value = c.TabName || '';
+          $('#afEnabled').checked = c.TabEnabled;
+          $('#afManifest').value = c.UpdateManifestUrl || '';
+        }).finally(function () { Dashboard.hideLoadingMsg(); });
+        check(false).catch(function () { /* said by the manual check */ });
+      });
+
+      $('#afForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        cfg.AskUrl = $('#afAskUrl').value.trim();
+        cfg.AskPublicUrl = $('#afPublicUrl').value.trim();
+        cfg.TabName = $('#afTabName').value.trim() || 'Demande';
+        cfg.TabEnabled = $('#afEnabled').checked;
+        cfg.UpdateManifestUrl = $('#afManifest').value.trim();
+        $('#afMsg').textContent = 'Test de la liaison…';
+        ApiClient.updatePluginConfiguration(ID, cfg).then(function () { return api('AskFin/Ask/api/me'); }).then(function (me) {
+          $('#afMsg').textContent = 'Enregistré. Ask te reconnaît : ' + me.display_name + ' (' + me.role_label + ').';
+        }).catch(function (err) { $('#afMsg').textContent = 'Enregistré, mais : ' + err.message; });
+      });
+
+      $('#afCheckBtn').addEventListener('click', function () {
+        $('#afCheckMsg').textContent = '…';
+        check(true).then(function (u) {
+          $('#afCheckMsg').textContent = u.Error || (u.UpdateAvailable ? 'Version ' + u.Latest + ' disponible.' : 'Tu as la dernière version.');
+        }).catch(function (err) { $('#afCheckMsg').textContent = err.message; });
+      });
+      $('#afUpdateBtn').addEventListener('click', function () {
+        $('#afUpdateLog').textContent = 'Installation…';
+        api('AskFin/Update', 'POST').then(function (u) { show(u); if (u.Error) $('#afUpdateLog').textContent = u.Error; })
+          .catch(function (err) { $('#afUpdateLog').textContent = err.message; });
+      });
+      $('#afRestartBtn').addEventListener('click', function () {
+        if (!confirm('Redémarrer Jellyfin maintenant ? Les lectures en cours seront coupées.')) return;
+        api('System/Restart', 'POST').catch(function () { /* the server goes down while answering */ });
+      });
+    })();
+  </script>
+</div>
+</body>
+</html>

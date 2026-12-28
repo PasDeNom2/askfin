@@ -1,0 +1,6 @@
+dist/
+plugin-export/
+plugin/bin/
+plugin/obj/
+*.token
+__pycache__/
