@@ -13,7 +13,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Name of the tab.</summary>
     public string TabName { get; set; } = "Demande";
 
-    /// <summary>Show the tab in the web client.</summary>
+    /// <summary>Show the tab in the web client, and in the applications that draw it themselves.</summary>
     public bool TabEnabled { get; set; } = true;
 
     public string UpdateManifestUrl { get; set; } = "https://raw.githubusercontent.com/PasDeNom2/askfin/main/manifest.json";

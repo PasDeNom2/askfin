@@ -31,6 +31,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<AskTester>();
         serviceCollection.AddSingleton<LibraryLookup>();
         serviceCollection.AddSingleton<UpdateService>();
+        serviceCollection.AddSingleton<AppPages>();
         serviceCollection.AddTransient<IStartupFilter, WebInjection>();
     }
 }

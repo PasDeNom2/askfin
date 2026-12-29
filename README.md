@@ -27,7 +27,9 @@ Il faut Jellyfin 12.4 ou plus, et un serveur Ask qui connaît AskFin (`POST /api
 
 ## Où l'onglet apparaît
 
-Dans le client web de Jellyfin et les applications qui l'affichent (navigateur, application Android et iOS officielles, Jellyfin Desktop). Les applications qui dessinent leur propre interface (Swiftfin, Infuse, Android TV, Kodi…) ne peuvent pas le montrer.
+Dans le client web de Jellyfin et les applications qui l'affichent (navigateur, application Android et iOS officielles, Jellyfin Desktop). Les applications qui dessinent leur propre interface (Swiftfin, Infuse, Android TV, Kodi…) ne peuvent pas le montrer telles quelles.
+
+Pour elles, le greffon décrit l'onglet sous une forme qu'une application peut dessiner elle-même : [docs/APPS.md](docs/APPS.md). L'interrupteur « afficher l'onglet » vaut aussi pour elles.
 
 ## Sécurité
 
