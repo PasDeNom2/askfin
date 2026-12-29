@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "guid": "c2e8d1a4-93b7-4f06-8d5e-6b1f0a7c4e29",
+    "name": "AskFin",
+    "description": "Ajoute à Jellyfin un onglet « Demande » relié à ton serveur de demandes Ask (Beflix) : chercher un titre, le demander, suivre l'avancement, sans quitter Jellyfin.",
+    "overview": "Un onglet « Demande » dans Jellyfin.",
+    "owner": "PasDeNom2",
+    "category": "General",
+    "versions": [
+      {
+        "version": "0.2.0.0",
+        "changelog": "Première version publique : onglet « Demande » relié à Ask, titres déjà présents (MergerFin compris) marqués « Disponible », taille totale à côté de chaque qualité, notification dans Jellyfin quand une demande est acceptée, avancement avec débit et temps restant, IP privées acceptées et pannes expliquées.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/PasDeNom2/askfin/releases/download/plugin-v0.2.0/askfin_0.2.0.0.zip",
+        "checksum": "bc3b8ab281e73e8f9b90ae81e48d463a",
+        "timestamp": "2026-12-29T18:49:54Z"
+      }
+    ]
+  }
+]
