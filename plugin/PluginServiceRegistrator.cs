@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Security;
 using Jellyfin.Plugin.AskFin.Services;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
@@ -18,9 +19,17 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 UseCookies = false,
                 AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.All,
-                ConnectTimeout = TimeSpan.FromSeconds(8)
+                ConnectTimeout = TimeSpan.FromSeconds(8),
+                SslOptions = new SslClientAuthenticationOptions
+                {
+                    // No authority certifies a private IP: there, https is worth what http is, and http is accepted.
+                    RemoteCertificateValidationCallback = (sender, _, _, errors) =>
+                        errors == SslPolicyErrors.None || (sender is SslStream s && AskAddress.IsPrivateIp(s.TargetHostName))
+                }
             });
         serviceCollection.AddSingleton<AskClient>();
+        serviceCollection.AddSingleton<AskTester>();
+        serviceCollection.AddSingleton<LibraryLookup>();
         serviceCollection.AddSingleton<UpdateService>();
         serviceCollection.AddTransient<IStartupFilter, WebInjection>();
     }

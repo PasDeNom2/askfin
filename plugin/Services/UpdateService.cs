@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Common;
@@ -20,16 +21,18 @@ public class UpdateService
 
     private readonly IInstallationManager _installer;
     private readonly IApplicationHost _appHost;
+    private readonly IHttpClientFactory _factory;
     private readonly ILogger<UpdateService> _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private InstallationInfo? _latest;
     private UpdateInfo? _cached;
     private bool _installed;
 
-    public UpdateService(IInstallationManager installer, IApplicationHost appHost, ILogger<UpdateService> logger)
+    public UpdateService(IInstallationManager installer, IApplicationHost appHost, IHttpClientFactory factory, ILogger<UpdateService> logger)
     {
         _installer = installer;
         _appHost = appHost;
+        _factory = factory;
         _logger = logger;
     }
 
@@ -56,7 +59,14 @@ public class UpdateService
             var url = Plugin.Instance?.Configuration.UpdateManifestUrl;
             if (string.IsNullOrWhiteSpace(url))
             {
-                result.Error = "No update manifest configured.";
+                result.Error = "Il manque l'adresse des mises à jour.";
+                return _cached = result;
+            }
+
+            // Jellyfin reads an unreachable manifest as an empty one: without this, a broken address says "up to date".
+            result.Error = await ExplainAsync(url.Trim(), ct).ConfigureAwait(false);
+            if (result.Error.Length > 0)
+            {
                 return _cached = result;
             }
 
@@ -88,6 +98,45 @@ public class UpdateService
         }
     }
 
+    /// <summary>Why the manifest cannot be used, or an empty text when it can.</summary>
+    private async Task<string> ExplainAsync(string url, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            return "L'adresse des mises à jour doit commencer par https://.";
+        }
+
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(12));
+            using var response = await _factory.CreateClient(MediaBrowser.Common.Net.NamedClient.Default).GetAsync(uri, limit.Token).ConfigureAwait(false);
+            if ((int)response.StatusCode == 404)
+            {
+                return "Rien à cette adresse (erreur 404). Le dépôt GitHub est sans doute privé : Jellyfin ne peut lire les mises à jour que d'un dépôt public.";
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return $"Le site des mises à jour répond par une erreur ({(int)response.StatusCode}). Réessaie plus tard.";
+            }
+
+            using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false));
+            return doc.RootElement.ValueKind != System.Text.Json.JsonValueKind.Array ? "Cette adresse ne mène pas à une liste de mises à jour."
+                : doc.RootElement.GetArrayLength() == 0 ? "Aucune version n'est encore publiée."
+                : string.Empty;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return "Cette adresse ne mène pas à une liste de mises à jour.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            _logger.LogWarning("AskFin update manifest unreachable ({Url}): {Error}", url, ex.Message);
+            return $"Le serveur Jellyfin n'arrive pas à joindre {uri.Host}. Vérifie sa connexion à Internet.";
+        }
+    }
+
     public async Task<UpdateInfo> InstallAsync(CancellationToken ct)
     {
         var info = await CheckAsync(force: true, ct).ConfigureAwait(false);
@@ -98,7 +147,7 @@ public class UpdateService
 
         if (!Uri.TryCreate(_latest.SourceUrl, UriKind.Absolute, out var source) || source.Scheme != Uri.UriSchemeHttps)
         {
-            info.Error = "Refusing to install from a non-HTTPS source.";
+            info.Error = "Installation refusée : le fichier de mise à jour n'est pas servi en https.";
             return info;
         }
 

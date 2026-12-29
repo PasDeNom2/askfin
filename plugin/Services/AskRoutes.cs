@@ -15,6 +15,8 @@ public static class AskRoutes
         ("GET", Rx("api/requests/[0-9]+")),
         ("GET", Rx("api/requests/[0-9]+/progress")),
         ("GET", Rx("api/media-status")),
+        ("GET", Rx("api/cloche")),
+        ("POST", Rx("api/cloche/vues")),
         ("GET", Rx("api/couverture")),
         ("GET", Rx("api/subscriptions")),
         ("GET", Rx("search")),

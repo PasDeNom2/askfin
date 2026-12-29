@@ -4,10 +4,10 @@ namespace Jellyfin.Plugin.AskFin.Configuration;
 
 public class PluginConfiguration : BasePluginConfiguration
 {
-    /// <summary>Address of the Ask server, as seen from the Jellyfin server (never sent to browsers).</summary>
+    /// <summary>Address of the Ask server, as seen from the Jellyfin server. Sent to browsers only when it is https and AskPublicUrl is empty.</summary>
     public string AskUrl { get; set; } = string.Empty;
 
-    /// <summary>Public address of Ask, only used for the "manage requests" link shown to approvers. Optional.</summary>
+    /// <summary>Public address of Ask for the "manage requests" link shown to approvers, when it differs from AskUrl.</summary>
     public string AskPublicUrl { get; set; } = string.Empty;
 
     /// <summary>Name of the tab.</summary>
