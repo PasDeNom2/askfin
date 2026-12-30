@@ -20,6 +20,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.All,
                 ConnectTimeout = TimeSpan.FromSeconds(8),
+                // Ask closes an idle connection after two seconds: one kept longer would fail on its next use.
+                PooledConnectionIdleTimeout = TimeSpan.FromSeconds(1),
                 SslOptions = new SslClientAuthenticationOptions
                 {
                     // No authority certifies a private IP: there, https is worth what http is, and http is accepted.

@@ -10,6 +10,7 @@ On cherche un film, une série ou un anime, on le demande et on suit l'avancemen
 - Chaque qualité affiche sa taille totale avant l'envoi de la demande.
 - La personne est prévenue dans Jellyfin, où qu'elle soit : demande acceptée, refusée, titre prêt à regarder.
 - « Mes demandes » montre l'étape en cours, le pourcentage, le volume, le débit et le temps restant.
+- Les applis qui gèrent Overseerr / Jellyseerr / Seerr peuvent s'y brancher : AskFin leur répond comme un Overseerr.
 - Aucun fichier de Jellyfin n'est modifié : l'onglet est ajouté à la volée, et disparaît avec le greffon.
 - Mises à jour en un clic depuis les réglages du greffon.
 
@@ -31,12 +32,25 @@ Dans le client web de Jellyfin et les applications qui l'affichent (navigateur, 
 
 Pour elles, le greffon décrit l'onglet sous une forme qu'une application peut dessiner elle-même : [docs/APPS.md](docs/APPS.md). L'interrupteur « afficher l'onglet » vaut aussi pour elles.
 
+## Demander depuis une appli (Overseerr)
+
+AskFin se présente comme un serveur Overseerr, à l'adresse même de Jellyfin. Dans une appli qui sait s'y relier (Streamyfin, Wholphin, SeerrClient…) :
+
+1. ouvrir ses réglages Overseerr / Jellyseerr / Seerr ;
+2. mettre **l'adresse de Jellyfin** (`https://jellyfin.exemple.fr`) ;
+3. se connecter avec son compte **Jellyfin**.
+
+Les demandes arrivent dans Ask comme les autres, avec les mêmes droits et le même quota. Une appli sans réglage Overseerr n'aura pas de bouton : c'est elle qui le dessine.
+
+Il faut un Ask qui a l'API Overseerr (`GET /api/v1/status`). Absents : clé d'API, choix du profil Radarr/Sonarr, 4K à part, signalements, liste d'envies. La porte se ferme dans les réglages d'AskFin (**Les applis**).
+
 ## Sécurité
 
 - Le navigateur ne parle qu'à Jellyfin ; l'adresse d'Ask ne lui est donnée que si elle est en https, pour le bouton « Traiter les demandes ».
 - L'adresse est d'abord vérifiée sans rien envoyer : le jeton n'est présenté qu'à un site qui répond comme Ask.
 - Le greffon présente à Ask le jeton Jellyfin de la personne, et Ask le fait vérifier par Jellyfin. Ne renseigne donc que ton propre serveur Ask.
-- Seules les actions de l'onglet sont relayées. Valider une demande, les réglages, les comptes : rien de tout cela ne passe par Jellyfin.
+- L'onglet ne peut relayer que ses propres actions : ni validation, ni réglages, ni comptes.
+- Les applis Overseerr se connectent à Ask avec leur compte Jellyfin (`/api/v1`). Ask vérifie leurs droits à chaque appel et bloque les essais de mot de passe répétés ; valider y est possible, pour ceux qui en ont le droit.
 
 ## Compiler
 

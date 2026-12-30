@@ -108,19 +108,11 @@ public class AskFinController : ControllerBase
         string? body = null;
         if (Request.Method != "GET")
         {
-            var buffer = new MemoryStream();
-            var chunk = new byte[8192];
-            int read;
-            while ((read = await Request.Body.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
+            body = await ReadBodyAsync(Request, ct).ConfigureAwait(false);
+            if (body == null)
             {
-                buffer.Write(chunk, 0, read);
-                if (buffer.Length > MaxBody)
-                {
-                    return Reply(AskClient.Error(StatusCodes.Status413PayloadTooLarge, "Demande trop longue."));
-                }
+                return Reply(AskClient.Error(StatusCodes.Status413PayloadTooLarge, "Demande trop longue."));
             }
-
-            body = Encoding.UTF8.GetString(buffer.ToArray());
         }
 
         return Reply(await _ask.SendAsync(userId, token, Request.Method, path, Request.QueryString.Value ?? string.Empty, body, ct).ConfigureAwait(false));
@@ -146,6 +138,24 @@ public class AskFinController : ControllerBase
         }
 
         return url?.ToString() ?? string.Empty;
+    }
+
+    /// <summary>The body as text, or null when it is longer than any request needs.</summary>
+    internal static async Task<string?> ReadBodyAsync(HttpRequest request, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+        while ((read = await request.Body.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > MaxBody)
+            {
+                return null;
+            }
+        }
+
+        return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
     private static AskReply NoAccount() =>

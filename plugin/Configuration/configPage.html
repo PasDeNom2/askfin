@@ -129,6 +129,15 @@
       </form>
 
       <section class="af-carte">
+        <h3>Les applis</h3>
+        <label class="af-inter"><span>Se présenter comme un Overseerr</span><input type="checkbox" role="switch" id="afSeerr"></label>
+        <p class="af-aide">Pour demander depuis une appli qui gère Overseerr, Jellyseerr ou Seerr. Dans ses réglages, mets l’adresse ci-dessous, puis connecte-toi avec ton compte Jellyfin.</p>
+        <label class="af-nom" for="afSeerrUrl">Adresse à mettre dans l’appli</label>
+        <div class="af-ligne"><input class="af-champ" type="text" id="afSeerrUrl" readonly style="flex:1 1 240px;width:auto"><button type="button" class="af-bouton" id="afSeerrTest">Tester</button></div>
+        <p id="afSeerrMsg" role="status" style="margin-top:10px"></p>
+      </section>
+
+      <section class="af-carte">
         <h3>Mises à jour</h3>
         <div class="af-ligne" style="margin-top:14px"><button type="button" class="af-bouton" id="afCheckBtn">Vérifier maintenant</button><span id="afCheckMsg" role="status" style="flex:1 1 240px"></span></div>
         <details style="margin-top:16px"><summary>Changer l’adresse des mises à jour</summary>
@@ -273,6 +282,23 @@
         }).catch(function (err) { $('#afMsg').textContent = err.message; });
       });
 
+      // ---- Les applis ----
+
+      $('#afSeerr').addEventListener('change', function () {
+        var c = this;
+        enregistrer({ SeerrEnabled: c.checked }).then(function () {
+          $('#afSeerrMsg').textContent = c.checked ? 'Enregistré : les applis peuvent se connecter.' : 'Enregistré : les applis ne peuvent plus se connecter.';
+        }).catch(function (e) { c.checked = !c.checked; $('#afSeerrMsg').textContent = e.message; });
+      });
+      $('#afSeerrTest').addEventListener('click', function () {
+        var b = this;
+        b.disabled = true;
+        $('#afSeerrMsg').textContent = 'Test en cours…';
+        fetch(ApiClient.getUrl('api/v1/status')).then(function (r) { return r.json(); }).then(function (d) {
+          $('#afSeerrMsg').textContent = d.version ? 'Tout fonctionne : les applis verront un Overseerr à cette adresse.' : !$('#afSeerr').checked ? 'C’est désactivé.' : d.message || 'Pas de réponse utilisable.';
+        }).catch(function () { $('#afSeerrMsg').textContent = 'Pas de réponse utilisable à cette adresse.'; }).then(function () { b.disabled = false; });
+      });
+
       // ---- Les mises à jour ----
 
       function show(u) {
@@ -316,6 +342,8 @@
           $('#afPublicUrl').value = c.AskPublicUrl || '';
           $('#afTabName').value = c.TabName || '';
           $('#afEnabled').checked = c.TabEnabled;
+          $('#afSeerr').checked = c.SeerrEnabled;
+          $('#afSeerrUrl').value = ApiClient.serverAddress().replace(/\/+$/, '');
           $('#afManifest').value = c.UpdateManifestUrl || '';
           if (c.AskUrl) tester(false); else { occupe(false); $('#afAskUrl').focus(); }
         }).catch(function () {

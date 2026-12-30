@@ -122,6 +122,61 @@ public class AskClient
         }
     }
 
+    public const string SeerrCookie = "connect.sid";
+
+    /// <summary>An error in the form the Overseerr apps read.</summary>
+    public static AskReply SeerrError(int status, string message) =>
+        new(status, JsonSerializer.Serialize(new { status, message, error = message }));
+
+    /// <summary>Relays a call of an Overseerr app, with the session it holds. Returns the session cookies to hand back.</summary>
+    public async Task<(AskReply Reply, string[] Cookies)> RelaySeerrAsync(
+        string method, string path, string query, string? body, string? session, CancellationToken ct)
+    {
+        var root = AskAddress.ParseBase(Plugin.Instance?.Configuration.AskUrl);
+        if (root == null)
+        {
+            return (SeerrError(503, "L'administrateur doit d'abord relier AskFin à Ask."), []);
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(root, "api/v1/" + path + query));
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (!string.IsNullOrEmpty(session))
+            {
+                request.Headers.TryAddWithoutValidation("Cookie", SeerrCookie + "=" + Uri.EscapeDataString(session));
+            }
+
+            if (method != "GET")
+            {
+                request.Content = new StringContent(string.IsNullOrEmpty(body) ? "{}" : body, null, "application/json");
+            }
+
+            using var response = await _factory.CreateClient(HttpClientName).SendAsync(request, ct).ConfigureAwait(false);
+            var status = (int)response.StatusCode;
+            var cookies = response.Headers.TryGetValues("Set-Cookie", out var values)
+                ? values.Where(v => v.StartsWith(SeerrCookie + "=", StringComparison.Ordinal)).ToArray()
+                : [];
+            if (status == 204)
+            {
+                return (new AskReply(status, string.Empty), cookies);
+            }
+
+            if (response.Content.Headers.ContentType?.MediaType != "application/json")
+            {
+                _logger.LogWarning("AskFin: {Url} has no Overseerr API (HTTP {Status}): Ask must be updated", root, status);
+                return (SeerrError(502, "Le serveur de demandes ne parle pas encore aux applis : il faut le mettre à jour."), []);
+            }
+
+            return (new AskReply(status, await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)), cookies);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            _logger.LogWarning("AskFin: {Url} does not answer ({Error})", root, ex.Message);
+            return (SeerrError(502, Unavailable), []);
+        }
+    }
+
     private async Task<Session> GetSessionAsync(Uri root, Guid userId, string token, CancellationToken ct)
     {
         var key = root.ToString();
