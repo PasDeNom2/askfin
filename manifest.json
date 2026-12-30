@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.4.0.0",
+        "changelog": "Les applis qui gèrent Overseerr, Jellyseerr ou Seerr (Streamyfin, Wholphin…) peuvent envoyer leurs demandes : mets-y l'adresse de Jellyfin et connecte-toi avec ton compte. Il faut un Ask à jour. L'onglet web et celui d'OptiFin ne changent pas. Corrige aussi une panne passagère quand la connexion à Ask avait expiré.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/PasDeNom2/askfin/releases/download/plugin-v0.4.0/askfin_0.4.0.0.zip",
+        "checksum": "1cf2a0032064881747e1f2dd3524bc61",
+        "timestamp": "2026-12-30T16:41:02Z"
+      },
+      {
         "version": "0.3.0.0",
         "changelog": "L'onglet « Demande » arrive aussi dans les applications OptiFin (iPhone, Android, Mac, Windows) : le plugin leur décrit l'onglet, qui s'affiche tout seul. L'onglet de l'interface web ne change pas.",
         "targetAbi": "12.4.0.0",
