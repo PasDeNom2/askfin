@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.3.0.0",
+        "changelog": "L'onglet « Demande » arrive aussi dans les applications OptiFin (iPhone, Android, Mac, Windows) : le plugin leur décrit l'onglet, qui s'affiche tout seul. L'onglet de l'interface web ne change pas.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/PasDeNom2/askfin/releases/download/plugin-v0.3.0/askfin_0.3.0.0.zip",
+        "checksum": "29803ed577a7bf69d0c8d49722276d70",
+        "timestamp": "2026-12-30T06:12:57Z"
+      },
+      {
         "version": "0.2.0.0",
         "changelog": "Première version publique : onglet « Demande » relié à Ask, titres déjà présents (MergerFin compris) marqués « Disponible », taille totale à côté de chaque qualité, notification dans Jellyfin quand une demande est acceptée, avancement avec débit et temps restant, IP privées acceptées et pannes expliquées.",
         "targetAbi": "12.4.0.0",
